@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expense Tracker</title>
+<style>
+  :root{
+    --bg:#0b1220;--panel:#121a2b;--muted:#1f2a44;--text:#e6eefc;--accent:#6ee7b7;--danger:#ff6b6b;--warn:#ffd166;--border:#273351;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0a1120,#0c1324 40%,#0b1220);color:var(--text);font:500 15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+  .wrap{max-width:1000px;margin:32px auto;padding:0 16px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  h1{font-size:24px;margin:0}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+  .card h3{margin:0 0 6px;font-size:13px;color:#a9b7d9;text-transform:uppercase;letter-spacing:.5px}
+  .value{font-size:22px;font-weight:700}
+  .value.balance{color:var(--accent)}
+  .value.negative{color:var(--danger)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  form{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  label{font-size:12px;color:#a9b7d9;margin-bottom:4px;display:block}
+  input,select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0f1830;color:var(--text);outline:none}
+  input:focus,select:focus{border-color:#467bff;box-shadow:0 0 0 3px rgba(70,123,255,.15)}
+  .type-toggle{display:flex;background:#0f1830;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .type-toggle button{flex:1;padding:10px;border:0;background:transparent;color:#bcd0ff;cursor:pointer}
+  .type-toggle button.active.income{background:#143524;color:#8df0c7}
+  .type-toggle button.active.expense{background:#3a1620;color:#ff9aa5}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .btn{padding:10px 14px;border:1px solid var(--border);background:#18233d;color:var(--text);border-radius:10px;cursor:pointer}
+  .btn.accent{background:#16352a;border-color:#1f5e45;color:#9af0cf}
+  .btn.warn{background:#2f2913;border-color:#6a5517;color:#ffd166}
+  .btn.ghost{background:transparent}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:0;overflow:hidden}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-bottom:1px solid var(--border);background:#0f1830}
+  .toolbar input,.toolbar select{background:#0b152c}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:12px;border-bottom:1px solid var(--border);text-align:left}
+  th{font-size:12px;color:#a9b7d9;text-transform:uppercase;letter-spacing:.5px;background:#101930}
+  td.amount{font-weight:700}
+  td .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:#0f1830;color:#cfe0ff}
+  .row-actions{display:flex;gap:6px}
+  .icon-btn{padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:#0f1830;color:#cfe0ff;cursor:pointer}
+  .icon-btn.delete{color:#ff9aa5;border-color:#4a2730;background:#261118}
+  .empty{padding:20px;color:#9fb0d9;text-align:center}
+  footer{opacity:.7;margin-top:14px;font-size:12px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>💸 Expense Tracker</h1>
+    <div class="actions">
+      <button class="btn" id="exportBtn">Export JSON</button>
+      <label class="btn ghost" for="importFile" style="cursor:pointer">Import JSON</label>
+      <input id="importFile" type="file" accept="application/json" hidden />
+      <button class="btn warn" id="resetBtn" title="Clear all data">Reset</button>
+    </div>
+  </header>
+
+  <section class="cards">
+    <div class="card">
+      <h3>Total Income</h3>
+      <div class="value" id="incomeTotal">₹0</div>
+    </div>
+    <div class="card">
+      <h3>Total Expense</h3>
+      <div class="value negative" id="expenseTotal">-₹0</div>
+    </div>
+    <div class="card">
+      <h3>Balance</h3>
+      <div class="value balance" id="balanceTotal">₹0</div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <form id="txForm">
+      <h2 style="margin:0 0 8px">Add Transaction</h2>
+      <div class="row">
+        <div>
+          <label>Description</label>
+          <input id="desc" placeholder="e.g., Salary / Groceries" required />
+        </div>
+        <div>
+          <label>Amount</label>
+          <input id="amount" type="number" step="0.01" placeholder="e.g., 1500" required />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Category</label>
+          <input id="category" placeholder="e.g., Food, Rent, Travel" />
+        </div>
+        <div>
+          <label>Date</label>
+          <input id="date" type="date" required />
+        </div>
+      </div>
+      <div>
+        <label>Type</label>
+        <div class="type-toggle" role="tablist" aria-label="Type">
+          <button type="button" class="income active" data-type="income">Income</button>
+          <button type="button" class="expense" data-type="expense">Expense</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn accent" type="submit">Save</button>
+        <button class="btn" type="reset">Clear</button>
+      </div>
+      <input id="editId" type="hidden" />
+    </form>
+
+    <div class="panel">
+      <div class="toolbar">
+        <input id="search" placeholder="Search description/category…" />
+        <select id="filterType">
+          <option value="all">All</option>
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+        <input id="fromDate" type="date" />
+        <input id="toDate" type="date" />
+        <button class="btn" id="clearFilters">Clear Filters</button>
+      </div>
+      <div style="overflow:auto">
+        <table id="table">
+          <thead>
+            <tr>
+              <th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr><td colspan="6" class="empty">No transactions yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer>Data is stored locally in your browser (localStorage).</footer>
+</div>
+
+<script>
+  // ===== Utilities =====
+  const fmt = new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', maximumFractionDigits:2 });
+  const $ = sel => document.querySelector(sel);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+  const STORAGE_KEY = 'xp.tracker.v1';
+
+  function loadData(){
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? []; }
+    catch { return []; }
+  }
+  function saveData(list){ localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+
+  // ===== State =====
+  let tx = loadData(); // {id, desc, amount, type, category, date}
+
+  // ===== DOM =====
+  const incomeEl = $('#incomeTotal');
+  const expenseEl = $('#expenseTotal');
+  const balanceEl = $('#balanceTotal');
+  const tbody = $('#tbody');
+  const form = $('#txForm');
+  const desc = $('#desc');
+  const amount = $('#amount');
+  const category = $('#category');
+  const dateInput = $('#date');
+  const editId = $('#editId');
+  const typeButtons = $$('.type-toggle button');
+  let formType = 'income';
+
+  // Filters
+  const search = $('#search');
+  const filterType = $('#filterType');
+  const fromDate = $('#fromDate');
+  const toDate = $('#toDate');
+  const clearFilters = $('#clearFilters');
+
+  // Init default date = today
+  dateInput.valueAsDate = new Date();
+
+  typeButtons.forEach(b=>{
+    b.addEventListener('click', ()=>{
+      formType = b.dataset.type;
+      typeButtons.forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+    });
+  });
+
+  function addTx(item){
+    tx.push(item);
+    saveData(tx);
+    render();
+  }
+  function updateTx(id, patch){
+    const i = tx.findIndex(t=>t.id===id);
+    if(i>-1){ tx[i] = { ...tx[i], ...patch }; saveData(tx); render(); }
+  }
+  function deleteTx(id){
+    tx = tx.filter(t=>t.id!==id);
+    saveData(tx); render();
+  }
+
+  function computeTotals(list){
+    let income=0, expense=0;
+    for(const t of list){
+      if(t.type==='income') income+=t.amount;
+      else expense+=t.amount;
+    }
+    return {income, expense, balance: income - expense};
+  }
+
+  function passFilters(t){
+    // Type
+    if(filterType.value!=='all' && t.type!==filterType.value) return false;
+    // Search
+    const q = search.value.trim().toLowerCase();
+    if(q){
+      const hay = `${t.desc} ${t.category||''}`.toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    // Date range
+    if(fromDate.value){
+      const f = new Date(fromDate.value); if(new Date(t.date) < f) return false;
+    }
+    if(toDate.value){
+      const td = new Date(toDate.value); td.setHours(23,59,59,999);
+      if(new Date(t.date) > td) return false;
+    }
+    return true;
+  }
+
+  function render(){
+    const list = tx.slice().sort((a,b)=> new Date(b.date)-new Date(a.date)).filter(passFilters);
+
+    // Totals (use filtered for view, full for overall? We'll show overall.)
+    const totals = computeTotals(tx);
+    incomeEl.textContent = fmt.format(totals.income);
+    expenseEl.textContent = '-' + fmt.format(totals.expense).replace('₹','');
+    const bal = totals.balance;
+    balanceEl.textContent = fmt.format(bal);
+    balanceEl.classList.toggle('negative', bal<0);
+
+    // Table
+    if(list.length===0){
+      tbody.innerHTML = `<tr><td colspan="6" class="empty">No transactions found</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = list.map(t=>`
+      <tr>
+        <td>${t.date}</td>
+        <td>${escapeHtml(t.desc)}</td>
+        <td>${t.category ? `<span class="tag">${escapeHtml(t.category)}</span>` : '-'}</td>
+        <td>${t.type==='income' ? 'Income' : 'Expense'}</td>
+        <td class="amount">${t.type==='income' ? '+' : '-'}${fmt.format(t.amount).replace('₹','')}</td>
+        <td>
+          <div class="row-actions">
+            <button class="icon-btn" data-act="edit" data-id="${t.id}" title="Edit">✏️</button>
+            <button class="icon-btn delete" data-act="del" data-id="${t.id}" title="Delete">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function escapeHtml(s){ return s.replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+  // Form submit
+  form.addEventListener('submit', e=>{
+    e.preventDefault();
+    const val = parseFloat(amount.value);
+    if(isNaN(val) || val<=0){ alert('Enter a valid amount > 0'); return; }
+    const item = {
+      id: editId.value || crypto.randomUUID(),
+      desc: desc.value.trim(),
+      amount: +val.toFixed(2),
+      type: formType,
+      category: category.value.trim(),
+      date: dateInput.value || new Date().toISOString().slice(0,10)
+    };
+    if(editId.value){
+      updateTx(item.id, item);
+      editId.value = '';
+      form.querySelector('button[type="submit"]').textContent = 'Save';
+    }else{
+      addTx(item);
+    }
+    form.reset();
+    dateInput.valueAsDate = new Date();
+    // keep last selected type
+    typeButtons.forEach(b=> b.classList.toggle('active', b.dataset.type===formType));
+  });
+
+  // Table actions
+  tbody.addEventListener('click', e=>{
+    const btn = e.target.closest('button'); if(!btn) return;
+    const id = btn.dataset.id; const act = btn.dataset.act;
+    const item = tx.find(t=>t.id===id);
+    if(!item) return;
+
+    if(act==='del'){
+      if(confirm('Delete this transaction?')) deleteTx(id);
+    } else if(act==='edit'){
+      // Load into form
+      desc.value = item.desc;
+      amount.value = item.amount;
+      category.value = item.category || '';
+      dateInput.value = item.date;
+      formType = item.type;
+      typeButtons.forEach(b=> b.classList.toggle('active', b.dataset.type===formType));
+      editId.value = item.id;
+      form.querySelector('button[type="submit"]').textContent = 'Update';
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+  });
+
+  // Filters
+  [search, filterType, fromDate, toDate].forEach(el=> el.addEventListener('input', render));
+  clearFilters.addEventListener('click', ()=>{
+    search.value=''; filterType.value='all'; fromDate.value=''; toDate.value=''; render();
+  });
+
+  // Export / Import / Reset
+  $('#exportBtn').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(tx,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'expense-data.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 0);
+  });
+
+  $('#importFile').addEventListener('change', async (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    try{
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if(!Array.isArray(data)) throw new Error('Invalid file');
+      // Basic shape check
+      tx = data.map(t=>({
+        id: t.id || crypto.randomUUID(),
+        desc: String(t.desc||''),
+        amount: Math.abs(parseFloat(t.amount)||0),
+        type: (t.type==='income'?'income':'expense'),
+        category: t.category ? String(t.category) : '',
+        date: (t.date||'').slice(0,10) || new Date().toISOString().slice(0,10)
+      }));
+      saveData(tx); render(); alert('Imported successfully!');
+    }catch(err){ alert('Import failed: '+err.message); }
+    e.target.value = '';
+  });
+
+  $('#resetBtn').addEventListener('click', ()=>{
+    if(confirm('This will delete ALL your transactions. Continue?')){
+      tx = []; saveData(tx); render();
+    }
+  });
+
+  // Initial paint
+  render();
+</script>
+</body>
+</html>
